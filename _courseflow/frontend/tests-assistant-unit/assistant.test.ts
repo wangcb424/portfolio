@@ -157,10 +157,10 @@ test('more than two courses or sections cannot fan out into an unbounded query',
   }
 });
 
-test('free notifications FAQ describes the five-minute foreground-only behavior',async()=>{
+test('free notifications FAQ describes foreground and optional background checks',async()=>{
   for(const input of ['通知机制','Can I get email alerts?']){
     const f=fixture();const reply=await answerQuestion(input,f.context,f.services);
-    assert.equal(reply.intent,'notifications');assert.match(reply.text,/5/);assert.match(reply.text,/关闭页面后不会继续|stop when the page closes/);assert.equal(f.calls.length,0);
+    assert.equal(reply.intent,'notifications');assert.match(reply.text,/5/);assert.match(reply.text,/后台通知|background alerts/);assert.equal(f.calls.length,0);
   }
 });
 
@@ -179,4 +179,17 @@ test('an unknown question and a low-signal classifier input are rejected without
   assert.equal(classifyIntent('🪐🌌🛸').intent,'unknown');
   const f=fixture();const reply=await answerQuestion('zxqv spaceship banana',f.context,f.services);
   assert.equal(reply.intent,'unknown');assert.equal(f.calls.length,0);assert.equal(reply.sections,undefined);
+});
+
+test('bilingual section constraints apply to the same meeting and a fresh count',async()=>{
+ for(const input of ['CS3100 Spring 2027 Monday after 1pm at least 2 seats with Professor Lee','2027春季 CS-3100 周一下午至少2个空位 Lee老师']){
+  const f=fixture({search:async(t,c)=>result([2,0,3,4,5].map((n,i)=>({...seat(c,n,t,'3456'+i),meetingSummary:i===2?'Mon · 09:00–11:00; Thu · 16:00–18:00':'Mon / Wed · 14:00–15:00',instructor:i===3?'Chang, Li':'Lee, Jo',errorMessage:i===4?'unverified':null})))});
+  const reply=await answerQuestion(input,f.context,f.services);
+  assert.deepEqual(f.calls,[{term:'202730',code:'CS3100'}]);
+  assert.deepEqual(reply.sections?.map(s=>s.crn),['34560'],reply.text);
+ }
+});
+test('no filtered matches is not the same as a full course',async()=>{
+ const f=fixture();const reply=await answerQuestion('CS3100 at least 20 seats',f.context,f.services);
+ assert.deepEqual(reply.sections,[]);assert.match(reply.text,/no .*match/i);
 });

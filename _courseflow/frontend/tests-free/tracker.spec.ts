@@ -93,3 +93,28 @@ test('five-minute checks pause while hidden and resume on returning to the page'
   await expect(page.locator('.seat-count strong')).toHaveText('3');
   expect(state.calls).toBe(calls+1);
 });
+
+test('explicit push opt-in syncs only active rules and disconnects the device',async({page})=>{
+ await fixture(page);
+ const updates:any[]=[];
+ await page.addInitScript(()=>{
+  const reg={pushManager:{getSubscription:async()=>({toJSON:()=>({endpoint:'https://fcm.googleapis.com/fcm/send/example',keys:{}}),unsubscribe:async()=>true})}};
+  Object.defineProperty(navigator,'serviceWorker',{value:{ready:Promise.resolve(reg),getRegistration:async()=>reg}});
+  Object.defineProperty(window,'Notification',{value:{permission:'granted',requestPermission:async()=>'granted'}});
+  Object.defineProperty(window,'PushManager',{value:class{}});
+ });
+ await page.route('**/api/status',route=>route.fulfill({json:{staleSeconds:900,pushPublicKey:'BAAA',backgroundMonitoring:true,lastSweep:new Date().toISOString()}}));
+ await page.route('**/api/push',route=>{
+  expect(route.request().headers().authorization).toMatch(/^Bearer [\w-]{43}$/);
+  updates.push(route.request().postDataJSON());return route.fulfill({json:{active:updates.at(-1).watches?.length}});
+ });
+ await watchFirst(page);expect(updates.length).toBe(0);
+ await page.getByRole('button',{name:'Enable background alerts'}).click();
+ await expect.poll(()=>updates[0]?.watches).toEqual([{term:'202710',code:'CS3100',crn:'17206',threshold:1,mode:'opening'}]);
+ await page.getByLabel('Alert type for 17206').selectOption('changes');
+ await expect.poll(()=>updates.at(-1)?.watches[0]?.mode).toBe('changes');
+ await page.getByRole('button',{name:'Pause',exact:true}).click();
+ await expect.poll(()=>updates.at(-1)?.watches).toEqual([]);
+ await page.getByRole('button',{name:'Turn off alerts'}).click();
+ await expect.poll(()=>updates.at(-1)?.disconnect).toBe(true);
+});

@@ -22,7 +22,7 @@ TEMPERATURE = 0.10
 
 def normalize(text):
     text = unicodedata.normalize("NFKC", text[:2000]).lower()
-    text = re.sub(r"(?<![a-z])[a-z]{2,6}\s*-?\s*\d{4}[a-z]?(?![a-z0-9])", " § ", text)
+    text = re.sub(r"(?<![a-z])(?!(?:spring|fall|summer|winter|autumn|term|in|for|from|year)\b)[a-z]{2,6}\s*-?\s*\d{4}[a-z]?(?![a-z0-9])", " § ", text)
     text = re.sub(r"(?<!\d)(?:20\d{4}|20\d{2})(?!\d)", " # ", text)
     text = re.sub(r"[^a-z0-9\u3400-\u9fff§#]+", " ", text)
     return re.sub(r"\s+", " ", text).strip()

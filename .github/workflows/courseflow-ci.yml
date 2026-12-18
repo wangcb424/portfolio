@@ -38,6 +38,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: _courseflow/frontend/package-lock.json
+      - name: Verify the public service and alert transitions
+        run: npm test
+        working-directory: _courseflow/public-query-proxy
+      - name: Check browser and Python classifier parity
+        run: node _courseflow/assistant-model/verify.mjs
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: _courseflow/frontend
       - run: mkdir -p _courseflow/backend/src/main/resources/static && cp -R _courseflow/frontend/dist/. _courseflow/backend/src/main/resources/static/
@@ -58,10 +63,55 @@ jobs:
       - run: npm run test:backup
         working-directory: _courseflow/frontend
       - run: python -m unittest discover -s _courseflow/aws -p 'test_*.py' -v
-      - run: npm test
-        working-directory: _courseflow/public-query-proxy
+      - name: Build production Pages client
+        working-directory: _courseflow/frontend
+        env:
+          VITE_FREE_MODE: 'true'
+          VITE_BASE_PATH: /portfolio/courseflow/
+          VITE_PUBLIC_API_URL: https://courseflow-public-query.hkz4sxp6x5.chatgpt.site
+          VITE_AWS_BACKUP_URL: ''
+        run: npm run build
+      - name: Assemble the public portfolio and the verified CourseFlow build
+        run: |
+          mkdir -p _site/courseflow
+          git archive HEAD -- index.html script.js style.css profile.jpg Changbo_Wang_Resume.pdf TheGarbageManCover.png | tar -x -C _site
+          cp -R _courseflow/frontend/dist/. _site/courseflow/
+          node _courseflow/scripts/check-pages.mjs _site/courseflow
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-diagnostics
+          path: _courseflow/frontend/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: courseflow-java-demo
           path: _courseflow/backend/target/courseflow-0.2.0.jar
           retention-days: 7
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy verified static files
+        uses: actions/deploy-pages@v4
+        id: site
+      - name: Confirm published entry point
+        run: curl --fail --retry 3 --retry-all-errors -LsS https://wangcb424.github.io/portfolio/courseflow/ | grep -q '/portfolio/courseflow/assets/'

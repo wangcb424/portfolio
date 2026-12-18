@@ -48,7 +48,7 @@ export async function freeApi<T>(path:string,method:string,body?:unknown):Promis
     const input=body as {sectionId:string;threshold:number},seat=catalog.get(input.sectionId);
     if(!seat)throw new Error('Search for this section again before tracking it.');value=addWatch(seat,input.threshold);
   }else if(/^\/watchlist\/[^/]+$/.test(path)&&method==='PATCH'){
-    const input=body as {threshold:number;enabled:boolean};editWatch(path.split('/').pop()!,input.threshold,input.enabled);
+    const input=body as {threshold:number;enabled:boolean;mode?:'changes'|'opening'};editWatch(path.split('/').pop()!,input.threshold,input.enabled,input.mode);
   }else if(/^\/watchlist\/[^/]+$/.test(path)&&method==='DELETE')removeWatch(path.split('/').pop()!);
   else if(method==='GET'&&path==='/notifications')value=localNotices();
   else if(method==='POST'&&path==='/notifications/read')markRead();
@@ -85,7 +85,7 @@ export async function importWatches(text:string){
     if(!seat)throw new Error(`CRN ${item.crn} was not found for ${item.code}. No new watches were imported.`);
     return {item,seat};
   });
-  for(const {item,seat} of seats)addWatch(seat,item.threshold,item.enabled);
+  for(const {item,seat} of seats)addWatch(seat,item.threshold,item.enabled,item.mode);
   mergeSearches(backup.searches);
   return seats.length;
 }

@@ -56,7 +56,7 @@ export default function Assistant({active,context,renderSeat}:Props){
 
   return <section className="assistant-page" aria-labelledby="assistant-title">
     <div className="assistant-heading"><div><p className="eyebrow">ASK ABOUT YOUR NEXT CLASS</p><h1 id="assistant-title">AI assistant<span>.</span></h1><p>Ask about seats, compare courses, or understand your watchlist.</p></div><span className="assistant-free">FREE · NO ACCOUNT</span></div>
-    <div className="assistant-model-note"><strong>Local intent recognition · 本地意图识别 · 非通用大模型</strong><p>This focused assistant interprets course questions on your device and looks up public school data. Chat never adds or removes a watch automatically; use a course’s Track button.</p></div>
+    <div className="assistant-model-note"><strong>Search in English or Chinese</strong><p>Try “CS3100 Monday after 1pm with at least 2 seats” or “CS3100 周一下午至少 2 个空位”.</p></div>
     <div className="assistant-shell">
       <div className="assistant-toolbar"><div><span className="assistant-status-dot"/><strong>CourseFlow assistant</strong><small>Default term: {termLabel}</small></div><button className="text-button" onClick={clear} disabled={!messages.length&&!pending}>Clear chat</button></div>
       <div className="assistant-log" ref={transcript} role="log" aria-label="Course assistant conversation" aria-relevant="additions text" aria-busy={pending}>

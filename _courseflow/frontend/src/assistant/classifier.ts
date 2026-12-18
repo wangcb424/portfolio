@@ -10,7 +10,7 @@ const centroids = model.centroids.map(entries => new Map(entries.map(([index, we
 /** Keep this identical to assistant-model/train.py. Never sends text off-device. */
 export function normalizeIntentText(input: string): string {
   return input.slice(0, 2000).normalize('NFKC').toLowerCase()
-    .replace(/(?<![a-z])[a-z]{2,6}\s*-?\s*\d{4}[a-z]?(?![a-z0-9])/g, ' § ')
+    .replace(/(?<![a-z])(?!(?:spring|fall|summer|winter|autumn|term|in|for|from|year)\b)[a-z]{2,6}\s*-?\s*\d{4}[a-z]?(?![a-z0-9])/g, ' § ')
     .replace(/(?<!\d)(?:20\d{4}|20\d{2})(?!\d)/g, ' # ')
     .replace(/[^a-z0-9\u3400-\u9fff§#]+/g, ' ')
     .replace(/\s+/g, ' ').trim();

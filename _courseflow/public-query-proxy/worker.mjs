@@ -78,7 +78,7 @@ export function parseSections(root, term, courseCode, now = new Date().toISOStri
       capacity: row.maximumEnrollment, available: row.seatsAvailable, checkedAt: now,
       lastAttemptAt: now, errorMessage: null});
   }
-  return {sections, truncated: Number.isSafeInteger(root.totalCount) && root.totalCount > root.data.length,
+  return {sections, truncated: !Number.isSafeInteger(root.totalCount) || root.totalCount !== root.data.length || sections.length !== root.data.length,
     fetchedAt: now};
 }
 

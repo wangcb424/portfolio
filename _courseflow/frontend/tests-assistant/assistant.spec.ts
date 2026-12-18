@@ -37,7 +37,7 @@ async function ask(page:Page,text:string){
 
 test('bilingual questions use observed seats and explicit Track saves a watch; navigating preserves chat',async({page},info)=>{
   const state=await fixture(page);await openAssistant(page);
-  await expect(page.getByText('Local intent recognition · 本地意图识别 · 非通用大模型')).toBeVisible();
+  await expect(page.getByText('Search in English or Chinese')).toBeVisible();
   let reply=await ask(page,'Does CS3100 have available seats?');
   await expect(reply.locator('.seat-card')).toHaveCount(2);
   await expect(reply.locator('.seat-card').filter({hasText:'CRN 17206'}).locator('.seat-count strong')).toHaveText('2');

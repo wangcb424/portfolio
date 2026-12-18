@@ -1,3 +1,4 @@
+import {parseFilter,matches} from './filters.ts';
 import type {Seat,Term,Watch,SearchResult} from '../api.ts';
 import {classifyIntent} from './classifier.ts';
 
@@ -65,7 +66,7 @@ function scopeGuard(input:string,zh:boolean):AssistantReply|undefined {
   if(/prereq|eligib|can\s+i\s+(?:enroll|register)|allowed\s+to\s+(?:enroll|register)|先修|选课资格|有资格|能不能选|能否选|能选这门/i.test(input))
     return {intent:'unsupported',text:pick(zh,'公开余位不能证明你满足先修、专业限制或选课资格。我不读取学生账号，也不能判断资格；请在 Banner 或向 advisor 确认。',
       'A public seat count does not establish prerequisites, major restrictions, or your eligibility. I do not read student accounts or decide eligibility; confirm in Banner or with your advisor.')};
-  if(/professor|instructor|教授|老师/.test(input.toLowerCase()))return {intent:'unsupported',text:pick(zh,
+  if(/professor|instructor|教授|老师/.test(input.toLowerCase())&&(!parseFilter(input).teacher||/\b(?:better|best|good|worst|rate|recommend|review|easiest|rank)\b|评价|评分|推荐|怎么样|好不好|哪个.*好/i.test(input)))return {intent:'unsupported',text:pick(zh,
     '我不评价、排名或推荐教授。课程搜索可以显示来源提供的任课信息；这个助手只解释余位、学期和使用方式。',
     'I do not rate, rank, or recommend instructors. Course search can show supplied instructor details; this assistant handles seats, terms, and product help.')};
   if(/predict|forecast|tomorrow|next\s+(?:week|month)|预测|明天|后天|下周|下个月/i.test(input))return {intent:'unsupported',text:pick(zh,
@@ -208,13 +209,13 @@ async function watchesReply(input:string,context:AssistantContext,services:Assis
 function faq(intent:string,free:boolean,zh:boolean):AssistantReply {
   const texts:Record<string,[string,string]>={
     notifications:free?[
-      '免费版在网页打开、可见且浏览器没有休眠时，约每 5 分钟检查已关注课程。达到你设置的阈值后可显示站内提醒；设备通知需要浏览器支持并由你授权。关闭页面后不会继续检查或提醒，也没有邮件推送。助手本身不会替你开启通知。',
-      'The free version checks watches about every 5 minutes while the page is open, visible, and the browser is awake. It can show in-app alerts when your threshold is reached; device notifications require browser support and your permission. Checking and alerts stop when the page closes, and it does not send email. This assistant does not enable notifications for you.']:[
+      '页面打开且可见时每 5 分钟检查。要在关闭页面后收到提醒，请在 Alerts 开启后台通知，允许设备推送。在关注列表选择达到阈值或每次变化。后台约每小时分批检查，查询也可触发检查；通知可能延迟。',
+      'While visible, the page checks every 5 minutes. Enable background alerts in Alerts to receive device push after closing the page. Choose threshold or every change per watch. Background checks run in hourly batches and on relevant searches; delivery can be delayed.']:[
       '完整服务由服务器检查已关注课程；邮件或 Web Push 取决于部署者配置。演示模式只产生模拟提醒，不发送真实邮件。助手不会替你修改阈值或通知权限。',
       'The full service checks watched courses on its server. Email or Web Push depends on deployment configuration. Demo mode only creates simulated alerts and sends no real email. This assistant does not change thresholds or notification permissions.'],
     privacy:free?[
-      '免费版不需要学校账号或注册账号。关注、搜索记录和设置默认保存在当前浏览器；可在 Explore 清空搜索记录。只有部署者启用云备份且你点击保存时才上传备份；查询服务会收到你查询的课程代码、学期及通常的网络请求信息。不会自动跨设备同步，分享设备的人可能看到浏览器中的关注和搜索记录。课程助手的意图模型在设备上运行；问题原文不发送给外部 AI 服务。',
-      'The free version needs no school login or registration. Watches, recent searches, and settings stay in this browser by default. Clear search history in Explore. Cloud backups are uploaded only if configured by the operator and you click Save; the lookup service receives course codes, terms, and ordinary network request information. There is no automatic cross-device sync, and people sharing this browser may see saved watches and searches. The intent model runs on-device; your full question is not sent to an external AI service.']:[
+      '免费版不需要学校账号或注册账号。关注、搜索记录和设置默认保存在当前浏览器；可在 Explore 清空搜索记录。开启推送后会存储设备订阅和生效的关注条件。只有部署者启用云备份且你点击保存时才上传备份；查询服务会收到你查询的课程代码、学期及通常的网络请求信息。不会自动跨设备同步，分享设备的人可能看到浏览器中的关注和搜索记录。课程助手的意图模型在设备上运行；问题原文不发送给外部 AI 服务。',
+      'The free version needs no school login or registration. Watches, recent searches, and settings stay in this browser by default. Clear search history in Explore. Opting into alerts shares active filters and the device subscription. Cloud backups are uploaded only if configured by the operator and you click Save; the lookup service receives course codes, terms, and ordinary network request information. There is no automatic cross-device sync, and people sharing this browser may see saved watches and searches. The intent model runs on-device; your full question is not sent to an external AI service.']:[
       '学校席位查询不需要学校账号。完整服务使用自己的邮箱账号保存并同步关注；具体保存方式取决于部署。课程助手的意图模型在设备上运行，问题原文不发送给外部 AI 服务。',
       'Public school-seat lookup does not need a school login. The full service uses its own email account to save and sync watches, with storage depending on deployment. The intent model runs on-device; full questions are not sent to an external AI service.'],
     help:[
@@ -238,7 +239,8 @@ export async function answerQuestion(input:string,context:AssistantContext,servi
   for(const item of request.numeric)classificationText=classificationText.replace(new RegExp(`\\b${item}\\b`,'g'),' ');
   const classification=classifyIntent(classificationText.trim()||input);
   let intent:string=classification.intent;
-  const seatCue=/\b(?:seats?|spots?|places?|sections?|availability|available|open|full|closed|vacanc(?:y|ies))\b|余位|空位|名额|人数|剩|满|位置|有位|班次|班级/i.test(input);
+  const constraints=parseFilter(input),filtered=Object.keys(constraints).length>0;
+  const seatCue=filtered||/\b(?:seats?|spots?|places?|sections?|availability|available|open|full|closed|vacanc(?:y|ies))\b|余位|空位|名额|人数|剩|满|位置|有位|班次|班级/i.test(input);
   const comparisonCue=/compare|versus|\bvs\b|比较|对比|哪个|哪门|最多/i.test(input);
   const privacyCue=/\b(?:privacy|private|personal|password|account|login|data|openai|conversation|messages|sync)\b|隐私|数据|账号|密码|保存|存储|对话|聊天|外部\s*AI|同步/i.test(input);
   const notificationCue=/\b(?:notify|notifications?|alerts?|email|remind|background|push)\b|通知|提醒|推送|邮件|后台|关.*页面|休眠/i.test(input);
@@ -248,6 +250,7 @@ export async function answerQuestion(input:string,context:AssistantContext,servi
   const followUp=!!previous&&(request.explicit||chosen.length>0||explicitCourses.length>0)
     &&/^(?:那|那么|再查|what about|how about|same)(?:\s|呢|in|for|and|vs|和|与|[?？。.!！、,])*$/i.test(followText)
     &&!privacyCue&&!notificationCue&&!helpCue;
+  if(explicitCourses.length&&filtered&&!privacyCue&&!notificationCue&&!helpCue)intent=explicitCourses.length===2||comparisonCue?'compare':'availability';
   if(followUp)intent=(explicitCourses.length||previous!.courses.length)>1?'compare':'availability';
   // Validate model labels against explicit slots and supported topic schemas. The
   // classifier's independent evaluation is reported separately from this routing.
@@ -300,11 +303,18 @@ export async function answerQuestion(input:string,context:AssistantContext,servi
     else if(!result.seats.length)lines.push(pick(zh,`${result.code} 没有返回 section；这不等于余位为 0。`,`${result.code} returned no sections; that does not mean zero seats.`));
     if(result.truncated)warnings.push(pick(zh,`${result.code} 返回的结果不完整，结论仅限已返回的 section。`,`${result.code} returned partial results; conclusions apply only to returned sections.`));
   }
-  const seconds=context.staleSeconds??900,current=sections.filter(seat=>fresh(seat,seconds,now));
+  const seconds=context.staleSeconds??900;
+  if(filtered){
+    const initial=sections;
+    sections=initial.filter(s=>matches(s,constraints,fresh(s,seconds,now)));
+    if(!sections.length&&initial.length)lines.push(pick(zh,'没有可核实的班次符合条件；不代表整门课满员。','No verified sections match those filters. This does not mean the course is full.'));
+    if(initial.some(s=>!fresh(s,seconds,now)))warnings.push(pick(zh,'有未核实的余位，不能当作有空位。','Unverified counts cannot be treated as open seats.'));
+  }
+  const current=sections.filter(seat=>fresh(seat,seconds,now));
   lines.push(...sections.map(seat=>seatText(seat,zh,fresh(seat,seconds,now))));
   if(sections.some(seat=>!fresh(seat,seconds,now)))warnings.push(pick(zh,'包含过期、失败或无法验证的记录；这些课程的当前余位未知。','Some records are stale, failed, or unverified; their current availability is unknown.'));
   if(intent==='compare'){
-    const complete=queries.every(item=>!item.failed&&item.seats.length)&&current.length===sections.length&&current.length>1&&(!chosen.length||chosen.every(selector=>current.some(seat=>selectorMatches(seat,selector))))
+    const complete=queries.every(item=>!item.failed&&!item.truncated&&item.seats.length)&&current.length===sections.length&&current.length>1&&(!chosen.length||chosen.every(selector=>current.some(seat=>selectorMatches(seat,selector))))
       &&courses.every(course=>current.some(seat=>seat.code===course));
     if(complete){
       const best=Math.max(...current.map(seat=>seat.available)),leaders=current.filter(seat=>seat.available===best);

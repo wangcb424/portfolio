@@ -1,9 +1,9 @@
 import {freeApi} from './freeApi';
 
 export type Seat = {id:string;source:string;term:string;crn:string;code:string;title:string;sectionNumber:string;instructor:string;meetingSummary:string;capacity:number;available:number;checkedAt:string;lastAttemptAt:string;errorMessage:string|null};
-export type Watch = {id:string;sectionId:string;threshold:number;enabled:boolean;matched:boolean;section:Seat};
+export type Watch = {mode?:"opening"|"changes";id:string;sectionId:string;threshold:number;enabled:boolean;matched:boolean;section:Seat};
 export type Notice = {id:string;sectionId:string;body:string;createdAt:string;readAt:string|null;delivery:string;attempts:number};
-export type Status = {demo:boolean;source:string;pollSeconds:number;staleSeconds:number;lastPoll:string|null;officialUrl:string;version:string};
+export type Status = {pushPublicKey?:string;lastSweep?:string|null;backgroundMonitoring?:boolean;lastFailure?:string|null;demo:boolean;source:string;pollSeconds:number;staleSeconds:number;lastPoll:string|null;officialUrl:string;version:string};
 export type User = {signedIn:boolean;email?:string};
 export type Term = {code:string;description:string};
 export type SearchResult = {sections:Seat[];truncated:boolean;fetchedAt:string};
