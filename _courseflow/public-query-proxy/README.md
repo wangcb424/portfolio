@@ -1,4 +1,12 @@
-# CourseFlow free public query proxy
+# CourseFlow public API v0.3
+
+The deployed route imports the default handler from service.mjs and calls it with (request, env) for GET / OPTIONS / POST. Bind env.DB to D1, migrate schema.sql once, set VAPID_JWK to a secret private P-256 JWK (without key_ops restrictions) and keep it stable across releases. Never commit it. If hosting a separate fork, configure your own exact Pages origin and contact URL in service.mjs, worker.mjs and webpush.mjs. Without these bindings the original lookup remains usable.
+
+GET /api/status returns pushPublicKey and lastSweep. POST /api/push requires the allowed origin, a random 32-byte device bearer token encoded as unpadded base64url, and JSON containing subscription and watches. Resubmit the whole active set to pause/remove rules. To delete the device send {"disconnect":true}. No public subscription read or arbitrary notification endpoint exists.
+
+The managed hourly job calls GET /api/catalog/freshness, then verifies the timestamp using GET /api/status. No query parameters, credentials, messages, recipients or course selectors are accepted by the refresh route. Only internally authorized due work is processed, at most once per minute. On a host supporting minute scheduling the same bounded read can be used once a minute; do not run duplicate schedules. Monitor lastFailure and the actual device status separately. The built-in delivery queue expires after 15 minutes and attempts delivery up to three times when workers run within that window. No continuous execution is assumed.
+
+## Original read-only catalog module
 
 `worker.mjs` exports a standard Cloudflare Workers module (`default.fetch(request, env, ctx)`). It requires no dependencies, credentials, or database. Import `createHandler()` if the hosting framework needs a route adapter; create one handler at module scope so it can reuse its bounded cache and request queue.
 
@@ -17,7 +25,7 @@ Route `/api/status`, `/api/catalog/terms`, and `/api/catalog/sections?term=20271
 
 It reads public, anonymous Northeastern Banner search results on demand. Queries run only while a client makes requests. A 60-second response cache and request coalescing reduce repeated lookups. Every upstream call is serialized within an isolate with at least 1.2 seconds between start times. At most four distinct lookups may be in progress. Calls have a 12-second request/body timeout, a 2 MB body limit, and a bounded waiting queue. Each anonymous course search has its own cookie jar.
 
-`status.backgroundMonitoring=false` is intentional: this proxy has no periodic tasks, email login, synchronized watchlists, SMTP, or background push notifications. `lastPoll` is the last successful on-demand lookup within this isolate. The frontend's local watchlist can poll while the page is open and must clearly disclose this limitation. Cached results retain the original observation timestamp; failures return errors instead of inventing zero available seats.
+`status.backgroundMonitoring=false` applies only to worker.mjs used alone: this proxy has no periodic tasks, email login, synchronized watchlists, SMTP, or background push notifications. `lastPoll` is the last successful on-demand lookup within this isolate. The frontend's local watchlist can poll while the page is open and must clearly disclose this limitation. Cached results retain the original observation timestamp; failures return errors instead of inventing zero available seats.
 
 ## Deployment limits
 

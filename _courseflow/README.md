@@ -6,7 +6,7 @@ A responsive React PWA for tracking Northeastern course seats, with a free anony
 
 **Public app:** https://wangcb424.github.io/portfolio/courseflow/
 
-The public edition requires no GitHub, ChatGPT, or university login. Each browser keeps its own watchlist and checks seats while the page is open and visible. It does not run a user's monitor after the page closes. See [the free-edition guide](docs/FREE_EDITION_ZH.md) and [the verification record](docs/VERIFICATION.md) for deployment status and tested limits.
+The public edition requires no GitHub, ChatGPT, or university login. Each browser keeps its own watchlist and checks seats while the page is open and visible. Opt into [device alerts](docs/BACKGROUND_ALERTS_ZH.md) for server checks after closing the tab. See [the free-edition guide](docs/FREE_EDITION_ZH.md) and [the verification record](docs/VERIFICATION.md) for deployment status and tested limits.
 
 ## Free public edition
 
@@ -14,11 +14,11 @@ The public edition requires no GitHub, ChatGPT, or university login. Each browse
 - Real public Banner term/course lookup through a read-only server proxy.
 - Up to 20 local watches, thresholds, pause/resume, history, and in-app alerts.
 - The latest 20 course/term searches, saved-page restoration, retry/delete/clear controls, and backward-compatible watch/search backups.
-- Approximately five-minute checks while the page is visible and online; optional browser notifications.
+- Visible tabs refresh every five minutes. Encrypted Web Push on threshold crossings or every count change, checked in hourly batches and during relevant lookups. Delivery is not instant.
 - Validated watchlist export/import for moving between devices; no account or database needed.
 - Responsive layout, PWA shell, clear stale/error states, and an explicit warning when storage is unavailable.
 
-The proxy implementation and tests are in `public-query-proxy/`. GitHub Pages serves static assets; it does not execute Java. The deployed free edition does not use PostgreSQL, email, Redis, or a background notification server.
+The proxy implementation and tests are in `public-query-proxy/`. GitHub Pages serves static assets; it does not execute Java. The public API uses a D1 queue and VAPID. It does not require the Java deployment, PostgreSQL, email or Redis.
 
 ## Optional AWS backup (implemented, not deployed)
 
