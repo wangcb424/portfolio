@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
@@ -43,20 +43,29 @@ jobs:
         working-directory: _courseflow/public-query-proxy
       - name: Check browser and Python classifier parity
         run: node _courseflow/assistant-model/verify.mjs
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: courseflow-ubuntu24-chromium-${{ hashFiles('_courseflow/frontend/package-lock.json') }}
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: _courseflow/frontend
+      - run: npx playwright install chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        working-directory: _courseflow/frontend
       - run: mkdir -p _courseflow/backend/src/main/resources/static && cp -R _courseflow/frontend/dist/. _courseflow/backend/src/main/resources/static/
+      - run: npm run test:free
+        working-directory: _courseflow/frontend
       - run: sh ./mvnw -B -ntp verify
         working-directory: _courseflow/backend
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/courseflow_test
           TEST_DB_USER: courseflow
           TEST_DB_PASSWORD: ci-only-password
-      - run: npx playwright install --with-deps chromium
-        working-directory: _courseflow/frontend
+
       - run: npm run test:e2e
         working-directory: _courseflow/frontend
-      - run: npm run test:ui && npm run test:pages && npm run test:free
+      - run: npm run test:ui && npm run test:pages
         working-directory: _courseflow/frontend
       - run: npm run test:assistant-unit && npm run test:assistant
         working-directory: _courseflow/frontend
@@ -97,7 +106,7 @@ jobs:
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
       name: github-pages
